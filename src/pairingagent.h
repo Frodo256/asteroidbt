@@ -40,6 +40,9 @@ public Q_SLOTS:
     void RequestAuthorization(const QDBusObjectPath &device);
     void AuthorizeService(const QDBusObjectPath &device, const QString &uuid);
     void Cancel();
+
+signals:
+    void released();
 };
 
 #endif // PAIRINGAGENT_H

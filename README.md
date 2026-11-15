@@ -35,21 +35,30 @@ chmod +x oecore-meta-toolchain-qt5-*.sh
 ./oecore-meta-toolchain-qt5-*.sh
 ```
 
-The SDK installs under `/usr/local/oecore-x86_64`.
+The SDK installs under `/usr/local/oecore-x86_64` by default. If you cannot
+write there, pass a user-writable prefix, for example
+`./oecore-meta-toolchain-qt5-*.sh -y -d "$HOME/oecore-x86_64"`.
 
 ### 2. Build the package
 
 ```bash
+unset LD_LIBRARY_PATH
 source /usr/local/oecore-x86_64/environment-setup-armv7vehf-neon-oe-linux-gnueabi
 
-export CMAKE_PROGRAM_PATH=/usr/local/oecore-x86_64/sysroots/armv7vehf-neon-oe-linux-gnueabi/usr/bin/
-cmake -B build -DCMAKE_INSTALL_PREFIX:PATH=/usr
+cmake -B build \
+  -DCMAKE_INSTALL_PREFIX:PATH=/usr \
+  -DCMAKE_PROGRAM_PATH="$SDKTARGETSYSROOT/usr/bin"
 cmake --build build --target package
 ```
 
-The resulting package is `build/asteroid-btctl-0.1.0.ipk`.
+`CMAKE_PROGRAM_PATH` makes CMake use the target sysroot's Qt tools (moc, rcc,
+qmake) instead of host tools. The resulting Debian-format package is
+`build/asteroid-btctl-0.1.0.ipk`.
 
 ### 3. Install on the watch
+
+Find the watch's IP address in **Settings -> Wi-Fi** (or use the USB network
+interface, usually `192.168.15.2`), then:
 
 ```bash
 scp build/asteroid-btctl-0.1.0.ipk root@WATCH_IP:

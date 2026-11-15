@@ -83,6 +83,11 @@ BluetoothManager::BluetoothManager(QObject *parent)
     connect(m_operationTimer, &QTimer::timeout, this, &BluetoothManager::onOperationTimeout);
 
     m_agent = new PairingAgent(this);
+    connect(m_agent, &PairingAgent::released, this, [this]() {
+        /* BlueZ releases the agent when another agent takes over or when the
+         * adapter goes away.  Re-register lazily on the next pairing. */
+        m_agentRegistered = false;
+    });
     m_agentExported = m_bus.registerObject(QString::fromLatin1(kAgentPath), m_agent,
                                            QDBusConnection::ExportAllSlots);
 
@@ -364,6 +369,13 @@ void BluetoothManager::applyManagedObjects(const InterfaceList &objects)
             return a.connected;
         if (a.paired != b.paired)
             return a.paired;
+
+        /* RSSI is 0 when BlueZ has no reading (for example a paired device
+         * that is not currently in range).  Those belong at the bottom. */
+        const bool aHasRssi = a.rssi < 0;
+        const bool bHasRssi = b.rssi < 0;
+        if (aHasRssi != bHasRssi)
+            return aHasRssi;
         if (a.rssi != b.rssi)
             return a.rssi > b.rssi;
         return a.displayName.compare(b.displayName, Qt::CaseInsensitive) < 0;
@@ -646,7 +658,7 @@ void BluetoothManager::onInterfacesRemoved(const QDBusObjectPath &path,
     if (path.path() == m_adapterPath) {
         setAdapterState(QString(), false, false);
         clearDevices();
-        removeWatcher(path.path());
+        clearWatchers();
         return;
     }
 
@@ -1160,16 +1172,24 @@ void BluetoothManager::ensureAgent(const std::function<void(bool)> &callback)
         QVariantList defaultArguments;
         defaultArguments << QVariant::fromValue(
             QDBusObjectPath(QString::fromLatin1(kAgentPath)));
+        /* Wait for RequestDefaultAgent before pairing so that BlueZ has
+         * already made this agent the default when Pair() arrives. */
         callMethod(adapter, QString::fromLatin1(kAdapterInterface),
-                   QStringLiteral("RequestDefaultAgent"), defaultArguments);
-
-        callback(true);
+                   QStringLiteral("RequestDefaultAgent"), defaultArguments,
+                   [callback]() {
+            callback(true);
+        },
+                   [callback](const QString &) {
+            /* Best effort: Pair() can still work with a registered agent. */
+            callback(true);
+        });
     },
                [this, callback](const QString &error) {
         if (error.contains(QStringLiteral("AlreadyExists"))) {
             m_agentRegistered = true;
             callback(true);
         } else {
+            qWarning() << "RegisterAgent failed:" << error;
             callback(false);
         }
     });

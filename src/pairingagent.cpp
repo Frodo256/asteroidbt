@@ -19,6 +19,7 @@ PairingAgent::PairingAgent(QObject *parent)
 void PairingAgent::Release()
 {
     qDebug() << "BlueZ released the pairing agent";
+    emit released();
 }
 
 QString PairingAgent::RequestPinCode(const QDBusObjectPath &device)
