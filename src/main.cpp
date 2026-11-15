@@ -20,9 +20,10 @@
 int main(int argc, char *argv[])
 {
     QScopedPointer<QGuiApplication> app(AsteroidApp::application(argc, argv));
-    QScopedPointer<QQuickView> view(AsteroidApp::createView());
 
     qmlRegisterType<BluetoothManager>("org.asteroid.btctl", 1, 0, "BluetoothManager");
+
+    QScopedPointer<QQuickView> view(AsteroidApp::createView());
 
     view->setSource(QUrl("qrc:/qml/main.qml"));
     view->resize(app->primaryScreen()->size());

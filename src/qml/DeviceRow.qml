@@ -66,7 +66,11 @@ Item {
 
         Label {
             width: parent.width
-            text: row.busy || row.connected || row.paired ? row.status : row.address
+            text: row.busy || row.connected || row.paired
+                  ? row.status
+                  : (row.deviceName.length > 0 && row.deviceName !== row.address
+                     ? row.address
+                     : row.status)
             font.pixelSize: Dims.l(3.8)
             color: row.connected ? "#81d4fa" : "#90a4ae"
             maximumLineCount: 1
