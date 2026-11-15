@@ -34,6 +34,8 @@ const char kObjectManagerInterface[] = "org.freedesktop.DBus.ObjectManager";
 const char kPropertiesInterface[] = "org.freedesktop.DBus.Properties";
 const char kAdapterInterface[] = "org.bluez.Adapter1";
 const char kDeviceInterface[] = "org.bluez.Device1";
+const char kAgentManagerPath[] = "/org/bluez";
+const char kAgentManagerInterface[] = "org.bluez.AgentManager1";
 const char kAgentPath[] = "/org/asteroid/btctl/agent";
 
 const int kDiscoverySeconds = 45;
@@ -303,12 +305,12 @@ void BluetoothManager::parseManagedObjects(const QVariant &value)
      * (that map is keyed by interface name).  Collect into a path-keyed map
      * and hand the model update to applyManagedObjects().
      */
-    InterfaceList objects;
+    ManagedObjects objects;
 
     argument.beginMap();
     while (!argument.atEnd()) {
         QDBusObjectPath objectPath;
-        QVariantMap interfaces;
+        InterfaceList interfaces;
 
         argument.beginMapEntry();
         argument >> objectPath >> interfaces;
@@ -321,7 +323,7 @@ void BluetoothManager::parseManagedObjects(const QVariant &value)
     applyManagedObjects(objects);
 }
 
-void BluetoothManager::applyManagedObjects(const InterfaceList &objects)
+void BluetoothManager::applyManagedObjects(const ManagedObjects &objects)
 {
     QString adapterPath;
     bool adapterPowered = false;
@@ -330,11 +332,11 @@ void BluetoothManager::applyManagedObjects(const InterfaceList &objects)
 
     for (auto it = objects.constBegin(); it != objects.constEnd(); ++it) {
         const QString &path = it.key();
-        const QVariantMap &interfaces = it.value();
+        const InterfaceList &interfaces = it.value();
 
         if (interfaces.contains(QString::fromLatin1(kAdapterInterface))) {
             const QVariantMap properties =
-                interfaces.value(QString::fromLatin1(kAdapterInterface)).toMap();
+                interfaces.value(QString::fromLatin1(kAdapterInterface));
             if (adapterPath.isEmpty()) {
                 adapterPath = path;
                 adapterPowered = properties.value(QStringLiteral("Powered")).toBool();
@@ -345,7 +347,7 @@ void BluetoothManager::applyManagedObjects(const InterfaceList &objects)
         } else if (interfaces.contains(QString::fromLatin1(kDeviceInterface))) {
             const DeviceEntry device = deviceFromProperties(
                 path,
-                interfaces.value(QString::fromLatin1(kDeviceInterface)).toMap());
+                interfaces.value(QString::fromLatin1(kDeviceInterface)));
             if (!device.blocked)
                 devices.append(device);
             ensureWatcher(path);
@@ -1158,15 +1160,16 @@ void BluetoothManager::ensureAgent(const std::function<void(bool)> &callback)
         return;
     }
 
-    const QString adapter = m_adapterPath;
     QVariantList arguments;
     arguments << QVariant::fromValue(
                      QDBusObjectPath(QString::fromLatin1(kAgentPath)))
               << QStringLiteral("NoInputNoOutput");
 
-    callMethod(adapter, QString::fromLatin1(kAdapterInterface),
+    /* AgentManager1 lives at /org/bluez, not on the adapter object. */
+    callMethod(QString::fromLatin1(kAgentManagerPath),
+               QString::fromLatin1(kAgentManagerInterface),
                QStringLiteral("RegisterAgent"), arguments,
-               [this, callback, adapter]() {
+               [this, callback]() {
         m_agentRegistered = true;
 
         QVariantList defaultArguments;
@@ -1174,7 +1177,8 @@ void BluetoothManager::ensureAgent(const std::function<void(bool)> &callback)
             QDBusObjectPath(QString::fromLatin1(kAgentPath)));
         /* Wait for RequestDefaultAgent before pairing so that BlueZ has
          * already made this agent the default when Pair() arrives. */
-        callMethod(adapter, QString::fromLatin1(kAdapterInterface),
+        callMethod(QString::fromLatin1(kAgentManagerPath),
+                   QString::fromLatin1(kAgentManagerInterface),
                    QStringLiteral("RequestDefaultAgent"), defaultArguments,
                    [callback]() {
             callback(true);
@@ -1201,13 +1205,12 @@ void BluetoothManager::releaseAgent()
         return;
 
     m_agentRegistered = false;
-    if (m_adapterPath.isEmpty())
-        return;
 
     QVariantList arguments;
     arguments << QVariant::fromValue(
         QDBusObjectPath(QString::fromLatin1(kAgentPath)));
-    callMethod(m_adapterPath, QString::fromLatin1(kAdapterInterface),
+    callMethod(QString::fromLatin1(kAgentManagerPath),
+               QString::fromLatin1(kAgentManagerInterface),
                QStringLiteral("UnregisterAgent"), arguments);
 }
 

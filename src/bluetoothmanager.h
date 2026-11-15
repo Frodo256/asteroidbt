@@ -33,6 +33,11 @@ class PairingAgent;
 typedef QMap<QString, QVariantMap> InterfaceList;
 Q_DECLARE_METATYPE(InterfaceList)
 
+/* a{oa{sa{sv}}}: object path -> interface list, as returned by
+ * GetManagedObjects.  Not a D-Bus registered type: parseManagedObjects()
+ * walks the argument manually because the outer key is an object path. */
+typedef QMap<QString, InterfaceList> ManagedObjects;
+
 /*
  * One watcher per BlueZ object path.  org.freedesktop.DBus.Properties sends
  * PropertiesChanged from the object path itself, but the signal arguments do
@@ -146,7 +151,7 @@ private:
 
     void reload();
     void parseManagedObjects(const QVariant &value);
-    void applyManagedObjects(const InterfaceList &objects);
+    void applyManagedObjects(const ManagedObjects &objects);
     DeviceEntry deviceFromProperties(const QString &path, const QVariantMap &properties) const;
     void setAdapterState(const QString &path, bool powered, bool discovering);
     void updateDisplayName(DeviceEntry &device) const;
