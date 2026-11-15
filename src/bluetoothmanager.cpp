@@ -61,7 +61,7 @@ void PropertiesWatcher::onPropertiesChanged(const QString &interface,
                                             const QStringList &invalidated)
 {
     Q_UNUSED(interface);
-    emit changed(m_path, changed, invalidated);
+    emit propertiesChanged(m_path, changed, invalidated);
 }
 
 BluetoothManager::BluetoothManager(QObject *parent)
@@ -292,40 +292,60 @@ void BluetoothManager::parseManagedObjects(const QVariant &value)
     if (argument.currentType() != QDBusArgument::MapType)
         return;
 
-    QString adapterPath;
-    bool adapterPowered = false;
-    bool adapterDiscovering = false;
-    QList<DeviceEntry> devices;
+    /*
+     * GetManagedObjects returns a{oa{sa{sv}}}: the keys are object paths,
+     * which is why this cannot be demarshalled straight into InterfaceList
+     * (that map is keyed by interface name).  Collect into a path-keyed map
+     * and hand the model update to applyManagedObjects().
+     */
+    InterfaceList objects;
 
     argument.beginMap();
     while (!argument.atEnd()) {
         QDBusObjectPath objectPath;
-        InterfaceList interfaces;
+        QVariantMap interfaces;
 
         argument.beginMapEntry();
         argument >> objectPath >> interfaces;
         argument.endMapEntry();
 
+        objects.insert(objectPath.path(), interfaces);
+    }
+    argument.endMap();
+
+    applyManagedObjects(objects);
+}
+
+void BluetoothManager::applyManagedObjects(const InterfaceList &objects)
+{
+    QString adapterPath;
+    bool adapterPowered = false;
+    bool adapterDiscovering = false;
+    QList<DeviceEntry> devices;
+
+    for (auto it = objects.constBegin(); it != objects.constEnd(); ++it) {
+        const QString &path = it.key();
+        const QVariantMap &interfaces = it.value();
+
         if (interfaces.contains(QString::fromLatin1(kAdapterInterface))) {
             const QVariantMap properties =
-                interfaces.value(QString::fromLatin1(kAdapterInterface));
+                interfaces.value(QString::fromLatin1(kAdapterInterface)).toMap();
             if (adapterPath.isEmpty()) {
-                adapterPath = objectPath.path();
+                adapterPath = path;
                 adapterPowered = properties.value(QStringLiteral("Powered")).toBool();
                 adapterDiscovering =
                     properties.value(QStringLiteral("Discovering")).toBool();
             }
-            ensureWatcher(objectPath.path());
+            ensureWatcher(path);
         } else if (interfaces.contains(QString::fromLatin1(kDeviceInterface))) {
             const DeviceEntry device = deviceFromProperties(
-                objectPath.path(),
-                interfaces.value(QString::fromLatin1(kDeviceInterface)));
+                path,
+                interfaces.value(QString::fromLatin1(kDeviceInterface)).toMap());
             if (!device.blocked)
                 devices.append(device);
-            ensureWatcher(objectPath.path());
+            ensureWatcher(path);
         }
     }
-    argument.endMap();
 
     for (DeviceEntry &device : devices) {
         const int oldIndex = indexOfPath(device.path);
@@ -560,7 +580,7 @@ void BluetoothManager::ensureWatcher(const QString &path)
         return;
     }
 
-    connect(watcher, &PropertiesWatcher::changed,
+    connect(watcher, &PropertiesWatcher::propertiesChanged,
             this, &BluetoothManager::onPropertiesChanged);
     m_watchers.insert(path, watcher);
 }
@@ -862,7 +882,7 @@ void BluetoothManager::shutdown()
     m_operationTimer->stop();
 
     if (m_discovering && !m_adapterPath.isEmpty()) {
-        const QDBusMessage message = QDBusMessage::createMethodCall(
+        QDBusMessage message = QDBusMessage::createMethodCall(
             QString::fromLatin1(kBlueZService), m_adapterPath,
             QString::fromLatin1(kAdapterInterface),
             QStringLiteral("StopDiscovery"));
@@ -874,7 +894,7 @@ void BluetoothManager::shutdown()
         QVariantList arguments;
         arguments << QVariant::fromValue(
             QDBusObjectPath(QString::fromLatin1(kAgentPath)));
-        const QDBusMessage message = QDBusMessage::createMethodCall(
+        QDBusMessage message = QDBusMessage::createMethodCall(
             QString::fromLatin1(kBlueZService), m_adapterPath,
             QString::fromLatin1(kAdapterInterface),
             QStringLiteral("UnregisterAgent"));

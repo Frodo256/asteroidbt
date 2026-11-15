@@ -46,8 +46,8 @@ public:
     explicit PropertiesWatcher(const QString &path, QObject *parent = nullptr);
 
 signals:
-    void changed(const QString &path, const QVariantMap &changed,
-                 const QStringList &invalidated);
+    void propertiesChanged(const QString &path, const QVariantMap &changed,
+                           const QStringList &invalidated);
 
 public slots:
     void onPropertiesChanged(const QString &interface, const QVariantMap &changed,
@@ -146,6 +146,7 @@ private:
 
     void reload();
     void parseManagedObjects(const QVariant &value);
+    void applyManagedObjects(const InterfaceList &objects);
     DeviceEntry deviceFromProperties(const QString &path, const QVariantMap &properties) const;
     void setAdapterState(const QString &path, bool powered, bool discovering);
     void updateDisplayName(DeviceEntry &device) const;
