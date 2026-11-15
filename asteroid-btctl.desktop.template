@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Categories=Applications;
+Exec=asteroid-btctl
+Icon=ios-bluetooth-outline
+X-Asteroid-Center-Color=#0b2239
+X-Asteroid-Outer-Color=#02060d
