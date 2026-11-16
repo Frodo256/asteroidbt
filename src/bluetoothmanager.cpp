@@ -678,7 +678,11 @@ void BluetoothManager::onPropertiesChanged(const QString &path,
     if (path == m_adapterPath) {
         if (invalidated.contains(QStringLiteral("Powered")) ||
             invalidated.contains(QStringLiteral("Discovering"))) {
-            reload();
+            /* Adapter state is changing (e.g. being powered off from Settings).
+             * Avoid reloading or issuing discovery calls during the transition;
+             * BlueZ will report the final state via Interfaces/Properties signals. */
+            if (!m_powered)
+                m_discoveryTimer->stop();
             return;
         }
 
@@ -690,8 +694,14 @@ void BluetoothManager::onPropertiesChanged(const QString &path,
             discovering = changed.value(QStringLiteral("Discovering")).toBool();
 
         if (changed.contains(QStringLiteral("Powered")) ||
-            changed.contains(QStringLiteral("Discovering")))
-            setAdapterState(path, powered, discovering);
+            changed.contains(QStringLiteral("Discovering"))) {
+            if (!powered) {
+                m_discoveryTimer->stop();
+                setAdapterState(path, false, false);
+            } else {
+                setAdapterState(path, powered, discovering);
+            }
+        }
         return;
     }
 
@@ -871,13 +881,14 @@ void BluetoothManager::shutdown()
         m_discovering = false;
     }
 
-    if (m_agentRegistered && !m_adapterPath.isEmpty()) {
+    if (m_agentRegistered) {
         QVariantList arguments;
         arguments << QVariant::fromValue(
             QDBusObjectPath(QString::fromLatin1(kAgentPath)));
         QDBusMessage message = QDBusMessage::createMethodCall(
-            QString::fromLatin1(kBlueZService), m_adapterPath,
-            QString::fromLatin1(kAdapterInterface),
+            QString::fromLatin1(kBlueZService),
+            QString::fromLatin1(kAgentManagerPath),
+            QString::fromLatin1(kAgentManagerInterface),
             QStringLiteral("UnregisterAgent"));
         message.setArguments(arguments);
         m_bus.call(message, QDBus::Block, 500);
