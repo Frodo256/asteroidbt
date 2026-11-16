@@ -766,39 +766,6 @@ void BluetoothManager::onOperationTimeout()
     setError(tr("Bluetooth operation timed out"));
 }
 
-void BluetoothManager::setPowered(bool powered)
-{
-    if (m_operationBusy)
-        return;
-    if (m_adapterPath.isEmpty()) {
-        setError(tr("Bluetooth adapter not found"));
-        return;
-    }
-    if (m_powered == powered)
-        return;
-
-    const quint64 serial = beginOperation(m_adapterPath);
-    setDBusProperty(m_adapterPath, QString::fromLatin1(kAdapterInterface),
-                    QStringLiteral("Powered"), powered,
-                    [this, serial, powered]() {
-        if (!isOperationCurrent(serial))
-            return;
-        const QString adapter = m_adapterPath;
-        endOperation(serial);
-        setAdapterState(adapter, powered, powered ? m_discovering : false);
-        if (powered)
-            reload();
-        else
-            m_discoveryTimer->stop();
-    },
-                    [this, serial](const QString &error) {
-        if (!isOperationCurrent(serial))
-            return;
-        endOperation(serial);
-        setError(friendlyError(error));
-    });
-}
-
 void BluetoothManager::startDiscovery()
 {
     if (m_adapterPath.isEmpty()) {
@@ -1062,6 +1029,48 @@ void BluetoothManager::disconnectDevice(const QString &path)
             finishOperation(serial, path, QString());
         else
             finishOperation(serial, path, friendlyError(error));
+    });
+}
+
+void BluetoothManager::forgetDevice(const QString &path)
+{
+    if (m_operationBusy)
+        return;
+
+    const int index = indexOfPath(path);
+    if (index < 0)
+        return;
+    if (!m_devices.at(index).paired) {
+        setError(tr("Only paired devices can be forgotten"));
+        return;
+    }
+    if (m_adapterPath.isEmpty()) {
+        setError(tr("Bluetooth adapter not found"));
+        return;
+    }
+
+    const quint64 serial = beginOperation(path);
+    setDeviceBusy(path, true, tr("Forgetting..."));
+
+    QVariantList arguments;
+    arguments << QVariant::fromValue(QDBusObjectPath(path));
+    callMethod(m_adapterPath, QString::fromLatin1(kAdapterInterface),
+               QStringLiteral("RemoveDevice"), arguments,
+               [this, serial, path]() {
+        if (!isOperationCurrent(serial))
+            return;
+        finishOperation(serial, path, QString());
+        removeDevice(path);
+    },
+               [this, serial, path](const QString &error) {
+        if (!isOperationCurrent(serial))
+            return;
+        if (error.contains(QStringLiteral("DoesNotExist"))) {
+            finishOperation(serial, path, QString());
+            removeDevice(path);
+        } else {
+            finishOperation(serial, path, friendlyError(error));
+        }
     });
 }
 

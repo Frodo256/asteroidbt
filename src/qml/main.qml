@@ -9,6 +9,10 @@ Application {
     centerColor: "#0b2239"
     outerColor: "#02060d"
 
+    property string forgetPath: ""
+    property string forgetName: ""
+    property bool showForgetDialog: false
+
     BluetoothManager { id: bt }
 
     Component.onDestruction: bt.shutdown()
@@ -38,18 +42,6 @@ Application {
         Rectangle {
             anchors.fill: parent
             color: "#22000000"
-        }
-
-        MouseArea {
-            id: powerTap
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: parent.left
-                right: scanButton.left
-            }
-            enabled: bt.available && !bt.operationBusy
-            onClicked: bt.setPowered(!bt.powered)
         }
 
         Icon {
@@ -88,9 +80,9 @@ Application {
             Label {
                 width: parent.width
                 text: !bt.available ? qsTr("Waiting for the Bluetooth service")
-                                   : !bt.powered ? qsTr("Tap to turn on")
+                                   : !bt.powered ? qsTr("Enable Bluetooth in Settings")
                                                  : bt.discovering ? qsTr("Scanning for devices...")
-                                                                  : qsTr("Tap to turn off")
+                                                                  : qsTr("Tap search to scan")
                 font.pixelSize: Dims.l(3.8)
                 color: "#b0bec5"
                 maximumLineCount: 1
@@ -142,6 +134,13 @@ Application {
             iconName: model.icon
             enabled: !bt.operationBusy
             onTapped: bt.toggleDevice(index)
+            onForgetRequested: {
+                if (!model.paired)
+                    return
+                app.forgetPath = model.path
+                app.forgetName = model.name.length > 0 ? model.name : model.address
+                app.showForgetDialog = true
+            }
         }
     }
 
@@ -189,7 +188,7 @@ Application {
             Label {
                 width: parent.width
                 text: !bt.available ? qsTr("Start the Bluetooth service and reopen the app")
-                                   : !bt.powered ? qsTr("Tap the status bar to turn it on")
+                                   : !bt.powered ? qsTr("Enable Bluetooth in Settings, then reopen the app")
                                                  : bt.discovering ? qsTr("Keep nearby devices discoverable")
                                                                   : qsTr("Tap the search icon to scan again")
                 horizontalAlignment: Text.AlignHCenter
@@ -230,6 +229,116 @@ Application {
         MouseArea {
             anchors.fill: parent
             onClicked: bt.clearError()
+        }
+    }
+
+    Item {
+        id: forgetDialog
+        anchors.fill: parent
+        z: 200
+        visible: app.showForgetDialog
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#cc000000"
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: app.showForgetDialog = false
+            }
+        }
+
+        Rectangle {
+            id: forgetBox
+            width: Dims.w(94)
+            height: forgetColumn.implicitHeight + Dims.h(7)
+            anchors.centerIn: parent
+            radius: Dims.l(4)
+            color: "#1b2a38"
+            border.color: "#3a5268"
+            border.width: Dims.l(0.5)
+
+            Column {
+                id: forgetColumn
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    topMargin: Dims.h(3.5)
+                    leftMargin: Dims.w(2)
+                    rightMargin: Dims.w(2)
+                }
+                spacing: Dims.h(1.2)
+
+                Label {
+                    width: parent.width
+                    text: qsTr("Forget device?")
+                    font.pixelSize: Dims.l(6)
+                    horizontalAlignment: Text.AlignHCenter
+                }
+
+                Label {
+                    width: parent.width
+                    text: app.forgetName
+                    font.pixelSize: Dims.l(4.4)
+                    color: "#b0bec5"
+                    horizontalAlignment: Text.AlignHCenter
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
+                }
+
+                Item {
+                    width: 1
+                    height: Dims.h(0.8)
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: Dims.w(2)
+
+                    Rectangle {
+                        width: (parent.width - parent.spacing) / 2
+                        height: Dims.h(13)
+                        radius: Dims.l(3)
+                        color: cancelArea.pressed ? "#2f4358" : "#24384b"
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: qsTr("Cancel")
+                            font.pixelSize: Dims.l(5.5)
+                        }
+
+                        MouseArea {
+                            id: cancelArea
+                            anchors.fill: parent
+                            onClicked: app.showForgetDialog = false
+                        }
+                    }
+
+                    Rectangle {
+                        width: (parent.width - parent.spacing) / 2
+                        height: Dims.h(13)
+                        radius: Dims.l(3)
+                        color: forgetArea.pressed ? "#c62828" : "#8b0000"
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: qsTr("OK")
+                            font.pixelSize: Dims.l(5.5)
+                        }
+
+                        MouseArea {
+                            id: forgetArea
+                            anchors.fill: parent
+                            onClicked: {
+                                app.showForgetDialog = false
+                                bt.forgetDevice(app.forgetPath)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

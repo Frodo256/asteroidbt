@@ -102,10 +102,10 @@ public:
     QString adapterPath() const { return m_adapterPath; }
     QString errorString() const { return m_error; }
 
-    Q_INVOKABLE void setPowered(bool powered);
     Q_INVOKABLE void startDiscovery();
     Q_INVOKABLE void stopDiscovery();
     Q_INVOKABLE void toggleDevice(int row);
+    Q_INVOKABLE void forgetDevice(const QString &path);
     Q_INVOKABLE void clearError();
     Q_INVOKABLE void shutdown();
 

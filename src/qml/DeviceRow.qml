@@ -13,10 +13,23 @@ Item {
     property string iconName
 
     signal tapped()
+    signal forgetRequested()
 
     width: parent.width
     height: Dims.h(16)
     opacity: enabled ? 1.0 : 0.55
+
+    property bool longPressTriggered: false
+
+    Timer {
+        id: longPressTimer
+        interval: 2000
+        repeat: false
+        onTriggered: {
+            row.longPressTriggered = true
+            row.forgetRequested()
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -28,7 +41,23 @@ Item {
         id: pressArea
         anchors.fill: parent
         enabled: row.enabled && !row.busy
-        onClicked: row.tapped()
+        onPressed: {
+            row.longPressTriggered = false
+            if (row.paired)
+                longPressTimer.restart()
+        }
+        onReleased: longPressTimer.stop()
+        onCanceled: {
+            longPressTimer.stop()
+            row.longPressTriggered = false
+        }
+        onClicked: {
+            if (row.longPressTriggered) {
+                row.longPressTriggered = false
+                return
+            }
+            row.tapped()
+        }
     }
 
     Icon {

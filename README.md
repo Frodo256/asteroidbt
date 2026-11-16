@@ -9,6 +9,9 @@ It shows nearby and paired Bluetooth devices in a scrollable list. Tap a device:
 * **paired** -> connect it
 * **not paired** -> pair, trust, then connect it
 
+Long-press a **paired** device for two seconds to forget it. A confirmation
+dialog with Cancel/OK buttons appears first.
+
 The app talks to BlueZ over D-Bus (`org.bluez`) instead of parsing
 `bluetoothctl` output. That gives live `Connected`, `Paired`, and `RSSI`
 updates, and it lets the app register its own `org.bluez.Agent1` for pairing.
@@ -18,7 +21,8 @@ updates, and it lets the app register its own `org.bluez.Agent1` for pairing.
 The UI is intentionally simple:
 
 * Header: **Bluetooth**
-* Status row: power state, scan state, tap to toggle power, search button
+* Status row: Bluetooth state, scan state, search button (radio power is
+  controlled by the system Settings app, not here)
 * Device list: icon, device name, address/status, connected check or busy spinner
 * Empty state: Bluetooth off, scanning, no devices, or Bluetooth service missing
 * Short inline error banner for failed operations
