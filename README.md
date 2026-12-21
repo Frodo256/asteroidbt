@@ -12,4 +12,4 @@ To unlock the full potential of this app you need to set ContrrollerMode=dual in
 This allows the watch to detect and connect to regular bluetooth devices at the cost of some battery life.
 
 ## Build and install
-
+Cross-build with the Qt 6 nightly SDK, then install the generated .ipk on the watch with opkg.
