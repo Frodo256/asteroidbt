@@ -1,6 +1,6 @@
-import QtQuick 2.9
-import org.asteroid.controls 1.0
-import org.asteroid.utils 1.0
+import QtQuick
+import org.asteroid.controls
+import org.asteroid.utils
 import org.asteroid.btctl 1.0
 
 Application {
@@ -9,9 +9,14 @@ Application {
     centerColor: "#0b2239"
     outerColor: "#02060d"
 
-    property string forgetPath: ""
-    property string forgetName: ""
-    property bool showForgetDialog: false
+    property string dialogPath: ""
+    property string dialogName: ""
+    property string dialogAlias: ""
+    property string dialogAddress: ""
+    property bool dialogPaired: false
+    property bool dialogBonded: false
+    property bool dialogTrusted: false
+    property bool showDeviceDialog: false
 
     BluetoothManager { id: bt }
 
@@ -30,80 +35,25 @@ Application {
         text: qsTr("Bluetooth")
     }
 
-    Item {
-        id: statusRow
-        anchors {
-            top: header.bottom
-            left: parent.left
-            right: parent.right
-        }
-        height: Dims.h(13)
+    Component {
+        id: scanFooter
 
-        Rectangle {
-            anchors.fill: parent
-            color: "#22000000"
-        }
+        Item {
+            width: deviceList.width
+            height: Dims.h(18)
+            visible: bt.powered && bt.available && !bt.discovering
 
-        Icon {
-            id: powerIcon
-            name: bt.powered ? "ios-bluetooth" : "ios-bluetooth-off-outline"
-            width: Dims.l(9)
-            height: width
-            anchors {
-                left: parent.left
-                leftMargin: Dims.w(16)
-                verticalCenter: parent.verticalCenter
+            IconButton {
+                id: scanAgainButton
+                width: Dims.l(13)
+                height: width
+                anchors.centerIn: parent
+                iconName: "ios-search"
+                iconColor: "#4fc3f7"
+                enabled: !bt.operationBusy
+                opacity: enabled ? 1.0 : 0.35
+                onClicked: bt.startDiscovery()
             }
-            color: bt.powered ? "#4fc3f7" : "#90a4ae"
-        }
-
-        Column {
-            anchors {
-                left: powerIcon.right
-                leftMargin: Dims.l(3)
-                right: scanButton.left
-                rightMargin: Dims.l(2)
-                verticalCenter: parent.verticalCenter
-            }
-            spacing: Dims.l(0.6)
-
-            Label {
-                width: parent.width
-                text: !bt.available ? qsTr("Bluetooth unavailable")
-                                   : bt.powered ? qsTr("Bluetooth on")
-                                                : qsTr("Bluetooth off")
-                font.pixelSize: Dims.l(5.5)
-                maximumLineCount: 1
-                elide: Text.ElideRight
-            }
-
-            Label {
-                width: parent.width
-                text: !bt.available ? qsTr("Waiting for the Bluetooth service")
-                                   : !bt.powered ? qsTr("Enable Bluetooth in Settings")
-                                                 : bt.discovering ? qsTr("Scanning for devices...")
-                                                                  : qsTr("Tap search to scan")
-                font.pixelSize: Dims.l(3.8)
-                color: "#b0bec5"
-                maximumLineCount: 1
-                elide: Text.ElideRight
-            }
-        }
-
-        IconButton {
-            id: scanButton
-            width: Dims.l(11)
-            height: width
-            anchors {
-                right: parent.right
-                rightMargin: Dims.w(12)
-                verticalCenter: parent.verticalCenter
-            }
-            iconName: bt.discovering ? "ios-close" : "ios-search"
-            iconColor: bt.powered ? "#4fc3f7" : "#607d8b"
-            enabled: bt.powered && bt.available && !bt.operationBusy
-            opacity: enabled ? 1.0 : 0.35
-            onClicked: bt.discovering ? bt.stopDiscovery() : bt.startDiscovery()
         }
     }
 
@@ -111,7 +61,7 @@ Application {
         id: deviceList
         model: bt
         anchors {
-            top: statusRow.bottom
+            top: header.bottom
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
             topMargin: Dims.h(1)
@@ -121,6 +71,7 @@ Application {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         visible: bt.powered && bt.count > 0
+        footer: scanFooter
 
         delegate: DeviceRow {
             width: deviceList.width
@@ -135,11 +86,14 @@ Application {
             enabled: !bt.operationBusy
             onTapped: bt.toggleDevice(index)
             onForgetRequested: {
-                if (!model.paired)
-                    return
-                app.forgetPath = model.path
-                app.forgetName = model.name.length > 0 ? model.name : model.address
-                app.showForgetDialog = true
+                app.dialogPath = model.path
+                app.dialogName = model.bluezName
+                app.dialogAlias = model.alias
+                app.dialogAddress = model.address
+                app.dialogPaired = model.paired
+                app.dialogBonded = model.bonded
+                app.dialogTrusted = model.trusted
+                app.showDeviceDialog = true
             }
         }
     }
@@ -147,7 +101,7 @@ Application {
     Item {
         id: emptyState
         anchors {
-            top: statusRow.bottom
+            top: header.bottom
             left: parent.left
             right: parent.right
             bottom: parent.bottom
@@ -190,11 +144,23 @@ Application {
                 text: !bt.available ? qsTr("Start the Bluetooth service and reopen the app")
                                    : !bt.powered ? qsTr("Enable Bluetooth in Settings, then reopen the app")
                                                  : bt.discovering ? qsTr("Keep nearby devices discoverable")
-                                                                  : qsTr("Tap the search icon to scan again")
+                                                                  : qsTr("Tap scan to search again")
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 font.pixelSize: Dims.l(3.8)
                 color: "#90a4ae"
+            }
+
+            IconButton {
+                width: Dims.l(13)
+                height: width
+                anchors.horizontalCenter: parent.horizontalCenter
+                iconName: "ios-search"
+                iconColor: "#4fc3f7"
+                visible: bt.powered && bt.available && !bt.discovering
+                enabled: !bt.operationBusy
+                opacity: enabled ? 1.0 : 0.35
+                onClicked: bt.startDiscovery()
             }
         }
     }
@@ -233,10 +199,10 @@ Application {
     }
 
     Item {
-        id: forgetDialog
+        id: deviceDialog
         anchors.fill: parent
         z: 200
-        visible: app.showForgetDialog
+        visible: app.showDeviceDialog
 
         Rectangle {
             anchors.fill: parent
@@ -244,96 +210,179 @@ Application {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: app.showForgetDialog = false
+                onClicked: app.showDeviceDialog = false
             }
         }
 
         Rectangle {
-            id: forgetBox
+            id: deviceBox
             width: Dims.w(94)
-            height: forgetColumn.implicitHeight + Dims.h(7)
+            height: Math.min(dialogColumn.implicitHeight + Dims.h(6), Dims.h(88))
             anchors.centerIn: parent
             radius: Dims.l(4)
             color: "#1b2a38"
             border.color: "#3a5268"
             border.width: Dims.l(0.5)
 
-            Column {
-                id: forgetColumn
+            Flickable {
+                id: dialogFlick
                 anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    topMargin: Dims.h(3.5)
-                    leftMargin: Dims.w(2)
-                    rightMargin: Dims.w(2)
+                    fill: parent
+                    margins: Dims.w(2)
+                    topMargin: Dims.h(3)
+                    bottomMargin: Dims.h(3)
                 }
-                spacing: Dims.h(1.2)
+                contentWidth: width
+                contentHeight: dialogColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
 
-                Label {
-                    width: parent.width
-                    text: qsTr("Forget device?")
-                    font.pixelSize: Dims.l(6)
-                    horizontalAlignment: Text.AlignHCenter
-                }
+                Column {
+                    id: dialogColumn
+                    width: dialogFlick.width
+                    spacing: Dims.h(0.15)
 
-                Label {
-                    width: parent.width
-                    text: app.forgetName
-                    font.pixelSize: Dims.l(4.4)
-                    color: "#b0bec5"
-                    horizontalAlignment: Text.AlignHCenter
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    wrapMode: Text.WordWrap
-                }
+                    Label {
+                        width: parent.width
+                        text: qsTr("Name: ") + (app.dialogName.length > 0 ? app.dialogName : qsTr("Unknown"))
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                    }
 
-                Item {
-                    width: 1
-                    height: Dims.h(0.8)
-                }
+                    Label {
+                        width: parent.width
+                        text: qsTr("Alias: ") + (app.dialogAlias.length > 0 ? app.dialogAlias : qsTr("Unknown"))
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                    }
 
-                Row {
-                    width: parent.width
-                    spacing: Dims.w(2)
+                    Label {
+                        width: parent.width
+                        text: qsTr("MAC: ") + (app.dialogAddress.length > 0 ? app.dialogAddress : qsTr("Unknown"))
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WrapAnywhere
+                    }
 
-                    Rectangle {
-                        width: (parent.width - parent.spacing) / 2
-                        height: Dims.h(13)
-                        radius: Dims.l(3)
-                        color: cancelArea.pressed ? "#2f4358" : "#24384b"
+                    Label {
+                        width: parent.width
+                        text: qsTr("Paired: ") + (app.dialogPaired ? "true" : "false")
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                    }
 
-                        Label {
-                            anchors.centerIn: parent
-                            text: qsTr("Cancel")
-                            font.pixelSize: Dims.l(5.5)
+                    Label {
+                        width: parent.width
+                        text: qsTr("Bonded: ") + (app.dialogBonded ? "true" : "false")
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+
+                    Label {
+                        width: parent.width
+                        text: qsTr("Trusted: ") + (app.dialogTrusted ? "true" : "false")
+                        font.pixelSize: Dims.l(4.0)
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+
+                    Item {
+                        width: 1
+                        height: Dims.h(0.2)
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: Dims.w(2)
+                        visible: app.dialogPaired
+
+                        Rectangle {
+                            width: (parent.width - parent.spacing) / 2
+                            height: Dims.h(12)
+                            radius: Dims.l(3)
+                            color: forgetActionArea.pressed ? "#c62828" : "#8b0000"
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: qsTr("Forget")
+                                font.pixelSize: Dims.l(5.2)
+                            }
+
+                            MouseArea {
+                                id: forgetActionArea
+                                anchors.fill: parent
+                                onClicked: {
+                                    app.showDeviceDialog = false
+                                    bt.forgetDevice(app.dialogPath)
+                                }
+                            }
                         }
 
-                        MouseArea {
-                            id: cancelArea
-                            anchors.fill: parent
-                            onClicked: app.showForgetDialog = false
+                        Rectangle {
+                            width: (parent.width - parent.spacing) / 2
+                            height: Dims.h(12)
+                            radius: Dims.l(3)
+                            color: closePairedArea.pressed ? "#2f4358" : "#24384b"
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: qsTr("Close")
+                                font.pixelSize: Dims.l(5.2)
+                            }
+
+                            MouseArea {
+                                id: closePairedArea
+                                anchors.fill: parent
+                                onClicked: app.showDeviceDialog = false
+                            }
                         }
                     }
 
-                    Rectangle {
-                        width: (parent.width - parent.spacing) / 2
-                        height: Dims.h(13)
-                        radius: Dims.l(3)
-                        color: forgetArea.pressed ? "#c62828" : "#8b0000"
+                    Row {
+                        width: parent.width
+                        spacing: Dims.w(2)
+                        visible: !app.dialogPaired
 
-                        Label {
-                            anchors.centerIn: parent
-                            text: qsTr("OK")
-                            font.pixelSize: Dims.l(5.5)
+                        Rectangle {
+                            width: (parent.width - parent.spacing) / 2
+                            height: Dims.h(12)
+                            radius: Dims.l(3)
+                            color: pairActionArea.pressed ? "#1565c0" : "#0d47a1"
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: qsTr("Pair")
+                                font.pixelSize: Dims.l(5.2)
+                            }
+
+                            MouseArea {
+                                id: pairActionArea
+                                anchors.fill: parent
+                                enabled: !bt.operationBusy
+                                onClicked: {
+                                    app.showDeviceDialog = false
+                                    bt.pairDevice(app.dialogPath)
+                                }
+                            }
                         }
 
-                        MouseArea {
-                            id: forgetArea
-                            anchors.fill: parent
-                            onClicked: {
-                                app.showForgetDialog = false
-                                bt.forgetDevice(app.forgetPath)
+                        Rectangle {
+                            width: (parent.width - parent.spacing) / 2
+                            height: Dims.h(12)
+                            radius: Dims.l(3)
+                            color: closeUnpairedArea.pressed ? "#2f4358" : "#24384b"
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: qsTr("Close")
+                                font.pixelSize: Dims.l(5.2)
+                            }
+
+                            MouseArea {
+                                id: closeUnpairedArea
+                                anchors.fill: parent
+                                onClicked: app.showDeviceDialog = false
                             }
                         }
                     }

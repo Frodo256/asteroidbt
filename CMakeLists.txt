@@ -5,16 +5,16 @@ project(asteroid-btctl
 	DESCRIPTION "A small Bluetooth device manager for AsteroidOS")
 
 find_package(ECM REQUIRED NO_MODULE)
-find_package(AsteroidApp REQUIRED)
-find_package(Qt5 COMPONENTS Core Qml Quick DBus REQUIRED)
+find_package(AsteroidApp6 REQUIRED)
+find_package(Qt6 COMPONENTS Core Qml Quick DBus REQUIRED)
 
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${ASTEROID_MODULE_PATH})
 
 include(FeatureSummary)
 include(GNUInstallDirs)
 include(ECMFindQmlModule)
-include(AsteroidCMakeSettings)
-include(AsteroidTranslations)
+include(Asteroid6CMakeSettings)
+include(Asteroid6Translations)
 
 add_subdirectory(src)
 

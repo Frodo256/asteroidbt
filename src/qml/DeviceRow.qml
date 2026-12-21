@@ -1,5 +1,5 @@
-import QtQuick 2.9
-import org.asteroid.controls 1.0
+import QtQuick
+import org.asteroid.controls
 
 Item {
     id: row
@@ -23,7 +23,7 @@ Item {
 
     Timer {
         id: longPressTimer
-        interval: 2000
+        interval: 1000
         repeat: false
         onTriggered: {
             row.longPressTriggered = true
@@ -43,8 +43,7 @@ Item {
         enabled: row.enabled && !row.busy
         onPressed: {
             row.longPressTriggered = false
-            if (row.paired)
-                longPressTimer.restart()
+            longPressTimer.restart()
         }
         onReleased: longPressTimer.stop()
         onCanceled: {

@@ -155,6 +155,16 @@ QVariant BluetoothManager::data(const QModelIndex &index, int role) const
         return device.status;
     case PathRole:
         return device.path;
+    case AddressTypeRole:
+        return device.addressType;
+    case UuidsRole:
+        return device.uuids;
+    case BluezNameRole:
+        return device.bluezName;
+    case AliasRole:
+        return device.alias;
+    case BondedRole:
+        return device.bonded;
     default:
         return QVariant();
     }
@@ -173,6 +183,11 @@ QHash<int, QByteArray> BluetoothManager::roleNames() const
     roles.insert(BusyRole, "busy");
     roles.insert(StatusRole, "status");
     roles.insert(PathRole, "path");
+    roles.insert(AddressTypeRole, "addressType");
+    roles.insert(UuidsRole, "uuids");
+    roles.insert(BluezNameRole, "bluezName");
+    roles.insert(AliasRole, "alias");
+    roles.insert(BondedRole, "bonded");
     return roles;
 }
 
@@ -397,14 +412,26 @@ BluetoothManager::DeviceEntry BluetoothManager::deviceFromProperties(
     DeviceEntry device;
     device.path = path;
     device.address = properties.value(QStringLiteral("Address")).toString();
+    device.addressType = properties.value(QStringLiteral("AddressType")).toString();
     device.alias = properties.value(QStringLiteral("Alias")).toString();
     device.bluezName = properties.value(QStringLiteral("Name")).toString();
     device.paired = properties.value(QStringLiteral("Paired")).toBool();
     device.connected = properties.value(QStringLiteral("Connected")).toBool();
     device.trusted = properties.value(QStringLiteral("Trusted")).toBool();
+    device.bonded = properties.value(QStringLiteral("Bonded")).toBool();
     device.blocked = properties.value(QStringLiteral("Blocked")).toBool();
     device.rssi = properties.value(QStringLiteral("RSSI")).toInt();
     device.icon = iconForDevice(properties.value(QStringLiteral("Icon")).toString());
+
+    const QVariant uuidsValue = properties.value(QStringLiteral("UUIDs"));
+    if (uuidsValue.canConvert<QStringList>())
+        device.uuids = uuidsValue.toStringList();
+    else if (uuidsValue.canConvert<QVariantList>()) {
+        const QVariantList list = uuidsValue.toList();
+        for (const QVariant &item : list)
+            device.uuids.append(item.toString());
+    }
+
     updateDisplayName(device);
     updateStatus(device);
     return device;
@@ -536,7 +563,8 @@ void BluetoothManager::upsertDevice(const DeviceEntry &device)
                          QVector<int>() << AddressRole << NameRole << PairedRole
                                         << ConnectedRole << TrustedRole << RssiRole
                                         << IconRole << BusyRole << StatusRole
-                                        << PathRole);
+                                        << PathRole << AddressTypeRole << UuidsRole
+                                        << BluezNameRole << AliasRole << BondedRole);
     } else {
         beginInsertRows(QModelIndex(), m_devices.size(), m_devices.size());
         m_devices.append(device);
@@ -719,6 +747,8 @@ void BluetoothManager::onPropertiesChanged(const QString &path,
 
     if (changed.contains(QStringLiteral("Address")))
         device.address = changed.value(QStringLiteral("Address")).toString();
+    if (changed.contains(QStringLiteral("AddressType")))
+        device.addressType = changed.value(QStringLiteral("AddressType")).toString();
     if (changed.contains(QStringLiteral("Alias")))
         device.alias = changed.value(QStringLiteral("Alias")).toString();
     if (changed.contains(QStringLiteral("Name")))
@@ -729,10 +759,23 @@ void BluetoothManager::onPropertiesChanged(const QString &path,
         device.connected = changed.value(QStringLiteral("Connected")).toBool();
     if (changed.contains(QStringLiteral("Trusted")))
         device.trusted = changed.value(QStringLiteral("Trusted")).toBool();
+    if (changed.contains(QStringLiteral("Bonded")))
+        device.bonded = changed.value(QStringLiteral("Bonded")).toBool();
     if (changed.contains(QStringLiteral("RSSI")))
         device.rssi = changed.value(QStringLiteral("RSSI")).toInt();
     if (changed.contains(QStringLiteral("Icon")))
         device.icon = iconForDevice(changed.value(QStringLiteral("Icon")).toString());
+    if (changed.contains(QStringLiteral("UUIDs"))) {
+        const QVariant uuidsValue = changed.value(QStringLiteral("UUIDs"));
+        device.uuids.clear();
+        if (uuidsValue.canConvert<QStringList>())
+            device.uuids = uuidsValue.toStringList();
+        else if (uuidsValue.canConvert<QVariantList>()) {
+            const QVariantList list = uuidsValue.toList();
+            for (const QVariant &item : list)
+                device.uuids.append(item.toString());
+        }
+    }
 
     if (changed.contains(QStringLiteral("Address")) ||
         changed.contains(QStringLiteral("Alias")) ||
@@ -746,7 +789,9 @@ void BluetoothManager::onPropertiesChanged(const QString &path,
     emit dataChanged(modelIndex, modelIndex,
                      QVector<int>() << AddressRole << NameRole << PairedRole
                                     << ConnectedRole << TrustedRole << RssiRole
-                                    << IconRole << BusyRole << StatusRole);
+                                    << IconRole << BusyRole << StatusRole
+                                    << AddressTypeRole << UuidsRole
+                                    << BluezNameRole << AliasRole << BondedRole);
 }
 
 void BluetoothManager::onDiscoveryTimeout()

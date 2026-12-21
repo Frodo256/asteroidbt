@@ -84,7 +84,12 @@ public:
         IconRole,
         BusyRole,
         StatusRole,
-        PathRole
+        PathRole,
+        AddressTypeRole,
+        UuidsRole,
+        BluezNameRole,
+        AliasRole,
+        BondedRole
     };
 
     explicit BluetoothManager(QObject *parent = nullptr);
@@ -105,6 +110,7 @@ public:
     Q_INVOKABLE void startDiscovery();
     Q_INVOKABLE void stopDiscovery();
     Q_INVOKABLE void toggleDevice(int row);
+    Q_INVOKABLE void pairDevice(const QString &path);
     Q_INVOKABLE void forgetDevice(const QString &path);
     Q_INVOKABLE void clearError();
     Q_INVOKABLE void shutdown();
@@ -133,14 +139,17 @@ private:
     struct DeviceEntry {
         QString path;
         QString address;
+        QString addressType;
         QString alias;
         QString bluezName;
         QString displayName;
         QString icon;
         QString status;
+        QStringList uuids;
         bool paired = false;
         bool connected = false;
         bool trusted = false;
+        bool bonded = false;
         bool blocked = false;
         bool busy = false;
         int rssi = 0;
@@ -185,7 +194,6 @@ private:
 
     void connectDevice(const QString &path);
     void disconnectDevice(const QString &path);
-    void pairDevice(const QString &path);
     void trustAndConnect(quint64 serial, const QString &path);
     void trustDevice(const QString &path, const SuccessCallback &onDone);
 

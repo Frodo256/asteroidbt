@@ -13,11 +13,11 @@ set(HEADERS
 add_library(${CMAKE_PROJECT_NAME} ${SRC} ${HEADERS} resources.qrc)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC
-	AsteroidApp
-	Qt5::Core
-	Qt5::Qml
-	Qt5::Quick
-	Qt5::DBus)
+	Asteroid::AsteroidApp6
+	Qt6::Core
+	Qt6::Qml
+	Qt6::Quick
+	Qt6::DBus)
 
 install(TARGETS ${CMAKE_PROJECT_NAME}
 	DESTINATION ${CMAKE_INSTALL_LIBDIR})
