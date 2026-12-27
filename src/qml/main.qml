@@ -6,8 +6,9 @@ import org.asteroid.btctl 1.0
 Application {
     id: app
 
-    centerColor: "#0b2239"
-    outerColor: "#02060d"
+    // Plain black background instead of the animated Asteroid mesh colors.
+    centerColor: "black"
+    outerColor: "black"
 
     property string dialogPath: ""
     property string dialogName: ""
@@ -21,6 +22,15 @@ Application {
     BluetoothManager { id: bt }
 
     Component.onDestruction: bt.shutdown()
+
+    // Disable the mesh animation itself, not merely hide it with black colors.
+    Component.onCompleted: {
+        for (var i = 0; i < app.children.length; ++i) {
+            var child = app.children[i]
+            if (child && child.animated !== undefined)
+                child.animated = false
+        }
+    }
 
     Connections {
         target: bt
